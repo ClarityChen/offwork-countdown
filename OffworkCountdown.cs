@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
-using System.Net;
-using System.Text;
-using System.Threading;
 using System.Windows.Forms;
 
 namespace OffworkCountdown
@@ -32,7 +29,6 @@ namespace OffworkCountdown
         public bool WorkdayOnly;
         public bool SettingsOpen;
         public bool LightMode;
-        public bool PetEnabled;
         public string WaterDate;
         public int WaterMl;
         public int? Left;
@@ -49,7 +45,6 @@ namespace OffworkCountdown
             WorkdayOnly = true;
             SettingsOpen = false;
             LightMode = false;
-            PetEnabled = true;
             WaterDate = string.Empty;
             WaterMl = 0;
             Left = null;
@@ -104,7 +99,6 @@ namespace OffworkCountdown
                 case "WorkdayOnly": if (bool.TryParse(val, out b)) s.WorkdayOnly = b; break;
                 case "SettingsOpen": if (bool.TryParse(val, out b)) s.SettingsOpen = b; break;
                 case "LightMode": if (bool.TryParse(val, out b)) s.LightMode = b; break;
-                case "PetEnabled": if (bool.TryParse(val, out b)) s.PetEnabled = b; break;
                 case "WaterDate": s.WaterDate = val; break;
                 case "WaterMl": if (int.TryParse(val, out i)) s.WaterMl = i; break;
                 case "Left": if (int.TryParse(val, out i)) s.Left = i; break;
@@ -127,7 +121,6 @@ namespace OffworkCountdown
                     "WorkdayOnly=" + WorkdayOnly.ToString(CultureInfo.InvariantCulture),
                     "SettingsOpen=" + SettingsOpen.ToString(CultureInfo.InvariantCulture),
                     "LightMode=" + LightMode.ToString(CultureInfo.InvariantCulture),
-                    "PetEnabled=" + PetEnabled.ToString(CultureInfo.InvariantCulture),
                     "WaterDate=" + (WaterDate == null ? string.Empty : WaterDate),
                     "WaterMl=" + WaterMl.ToString(CultureInfo.InvariantCulture),
                     "Left=" + (Left.HasValue ? Left.Value.ToString(CultureInfo.InvariantCulture) : string.Empty),
@@ -175,10 +168,8 @@ namespace OffworkCountdown
         private TextBox startBox;
         private TextBox timeBox;
         private CheckBox workdayBox;
-        private CheckBox petBox;
-        private Label petStatusLabel;
-        private System.Windows.Forms.Timer timer;
-        private System.Windows.Forms.Timer animationTimer;
+        private Timer timer;
+        private Timer animationTimer;
         private List<FloatItem> floatLabels;
         private bool dragging;
         private Point dragOffset;
@@ -199,16 +190,6 @@ namespace OffworkCountdown
         private const int ConvertMinutes = 10;
         private int convertIndex = -1;
         private DateTime convertNext = DateTime.MinValue;
-
-        private const string PetUrl = "http://127.0.0.1:27420/hook";
-        private const string PetSource = "下班倒计时";
-        private string petStatus;
-        private string petLastSay;
-        private DateTime petLastSayAt = DateTime.MinValue;
-        private volatile string petReply = "未连接";
-        private int petFailures;
-        private DateTime petRetryAfter = DateTime.MinValue;
-        private DateTime petLastSendAt = DateTime.MinValue;
 
         public MainForm()
         {
@@ -241,12 +222,12 @@ namespace OffworkCountdown
             ApplyTheme();
             ClampToScreen();
 
-            timer = new System.Windows.Forms.Timer();
+            timer = new Timer();
             timer.Interval = 1000;
             timer.Tick += OnTick;
             timer.Start();
 
-            animationTimer = new System.Windows.Forms.Timer();
+            animationTimer = new Timer();
             animationTimer.Interval = 30;
             animationTimer.Tick += OnAnimationTick;
             animationTimer.Start();
@@ -329,8 +310,8 @@ namespace OffworkCountdown
             encourageLabel = MakeLabel("", new Point(8, 176), new Size(316, 16), Color.FromArgb(180, 220, 160), new Font("Microsoft YaHei", 8f), ContentAlignment.MiddleCenter);
 
             settingsPanel = new Panel();
-            settingsPanel.Location = new Point(8, 196);
-            settingsPanel.Size = new Size(316, 104);
+            settingsPanel.Location = new Point(8, 190);
+            settingsPanel.Size = new Size(316, 84);
             settingsPanel.BackColor = Color.Transparent;
             settingsPanel.Visible = state.SettingsOpen;
 
@@ -358,25 +339,6 @@ namespace OffworkCountdown
                 UpdateDisplay();
             };
 
-            petBox = new CheckBox();
-            petBox.Text = "联动 KuroCat 桌宠";
-            petBox.Location = new Point(0, 76);
-            petBox.AutoSize = true;
-            petBox.Font = new Font("Microsoft YaHei", 8.5f);
-            petBox.Checked = state.PetEnabled;
-            petBox.ForeColor = Color.FromArgb(169, 164, 154);
-            petBox.BackColor = Color.Transparent;
-            petBox.CheckedChanged += delegate
-            {
-                state.PetEnabled = petBox.Checked;
-                petStatus = null;
-                SaveState();
-                UpdateDisplay();
-            };
-
-            petStatusLabel = MakeLabel("桌宠：未连接", new Point(150, 76), new Size(166, 18), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8f), ContentAlignment.MiddleLeft);
-            petStatusLabel.AutoEllipsis = true;
-
             settingsPanel.Controls.Add(salaryLabel);
             settingsPanel.Controls.Add(salaryBox);
             settingsPanel.Controls.Add(startLabel);
@@ -384,8 +346,6 @@ namespace OffworkCountdown
             settingsPanel.Controls.Add(timeLabel);
             settingsPanel.Controls.Add(timeBox);
             settingsPanel.Controls.Add(workdayBox);
-            settingsPanel.Controls.Add(petBox);
-            settingsPanel.Controls.Add(petStatusLabel);
 
             Controls.Add(titleLabel);
             Controls.Add(themeBtn);
@@ -403,7 +363,7 @@ namespace OffworkCountdown
             Controls.Add(encourageLabel);
             Controls.Add(settingsPanel);
 
-            ClientSize = state.SettingsOpen ? new Size(332, 308) : new Size(332, 200);
+            ClientSize = state.SettingsOpen ? new Size(332, 274) : new Size(332, 200);
 
             salaryBox.LostFocus += delegate { ApplySalary(); };
             salaryBox.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Return) ApplySalary(); };
@@ -491,7 +451,7 @@ namespace OffworkCountdown
         {
             state.SettingsOpen = !state.SettingsOpen;
             settingsPanel.Visible = state.SettingsOpen;
-            ClientSize = state.SettingsOpen ? new Size(332, 308) : new Size(332, 200);
+            ClientSize = state.SettingsOpen ? new Size(332, 274) : new Size(332, 200);
             SaveState();
         }
 
@@ -673,168 +633,6 @@ namespace OffworkCountdown
             UpdateReminder();
             UpdateStatus();
             UpdateHoliday();
-            PetSync(DateTime.Now);
-            if (petStatusLabel != null && petStatusLabel.Visible)
-            {
-                petStatusLabel.Text = state.PetEnabled ? "桌宠：" + petReply : "桌宠：已关闭";
-            }
-        }
-
-        private void PetSync(DateTime now)
-        {
-            if (!state.PetEnabled)
-            {
-                petStatus = null;
-                return;
-            }
-
-            string status;
-            string text;
-
-            if (state.WorkdayOnly && (now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday))
-            {
-                status = "waiting";
-                text = "周末，先躺一会儿";
-            }
-            else
-            {
-                DateTime start = new DateTime(now.Year, now.Month, now.Day, state.StartHour, state.StartMinute, 0);
-                DateTime end = new DateTime(now.Year, now.Month, now.Day, state.OffHour, state.OffMinute, 0);
-                if (end <= start)
-                {
-                    end = start.AddHours(8);
-                }
-                DateTime lunchStart = new DateTime(now.Year, now.Month, now.Day, 12, 0, 0);
-                DateTime lunchEnd = new DateTime(now.Year, now.Month, now.Day, 13, 30, 0);
-
-                if (now >= end)
-                {
-                    status = "done";
-                    text = "下班啦，收工！";
-                }
-                else if (now < start)
-                {
-                    status = "waiting";
-                    text = "还没上班，再眯一会儿";
-                }
-                else if (now >= lunchStart && now < lunchEnd)
-                {
-                    status = "waiting";
-                    text = "午休中，别打扰我";
-                }
-                else
-                {
-                    status = "working";
-                    text = "盯着倒计时呢";
-                }
-            }
-
-            if (status == petStatus)
-            {
-                if ((DateTime.Now - petLastSendAt).TotalSeconds >= 120)
-                {
-                    PetSend(status, null);
-                }
-                return;
-            }
-
-            petStatus = status;
-            PetSend(status, text);
-        }
-
-        private void PetSay(string text)
-        {
-            if (!state.PetEnabled || string.IsNullOrEmpty(text))
-            {
-                return;
-            }
-            if (petLastSay == text && (DateTime.Now - petLastSayAt).TotalSeconds < 10)
-            {
-                return;
-            }
-            petLastSay = text;
-            petLastSayAt = DateTime.Now;
-            PetSend("waiting", text);
-        }
-
-        private void PetSend(string status, string text)
-        {
-            if (!state.PetEnabled || DateTime.Now < petRetryAfter)
-            {
-                return;
-            }
-
-            string json = "{\"status\":\"" + status + "\",\"source\":\"" + PetSource + "\"";
-            if (!string.IsNullOrEmpty(text))
-            {
-                json += ",\"text\":\"" + PetEscape(text) + "\"";
-            }
-            json += "}";
-
-            petLastSendAt = DateTime.Now;
-            string payload = json;
-            ThreadPool.QueueUserWorkItem(delegate(object ignored)
-            {
-                try
-                {
-                    byte[] data = Encoding.UTF8.GetBytes(payload);
-                    HttpWebRequest request = (HttpWebRequest)WebRequest.Create(PetUrl);
-                    request.Method = "POST";
-                    request.ContentType = "application/json; charset=utf-8";
-                    request.Timeout = 1500;
-                    request.ReadWriteTimeout = 1500;
-                    request.KeepAlive = false;
-                    request.Proxy = null;
-                    using (Stream stream = request.GetRequestStream())
-                    {
-                        stream.Write(data, 0, data.Length);
-                    }
-                    using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                    {
-                        response.Close();
-                    }
-                    petFailures = 0;
-                    petReply = "已连接";
-                }
-                catch
-                {
-                    petFailures++;
-                    petReply = "未连接";
-                    if (petFailures >= 3)
-                    {
-                        petRetryAfter = DateTime.Now.AddSeconds(60);
-                    }
-                }
-            });
-        }
-
-        private static string PetEscape(string text)
-        {
-            StringBuilder sb = new StringBuilder(text.Length + 8);
-            foreach (char c in text)
-            {
-                if (c == '"' || c == '\\')
-                {
-                    sb.Append('\\').Append(c);
-                }
-                else if (c == '\n')
-                {
-                    sb.Append("\\n");
-                }
-                else if (c == '\r')
-                {
-                    sb.Append("\\r");
-                }
-                else if (c < ' ')
-                {
-                    sb.Append(' ');
-                }
-                else
-                {
-                    sb.Append(c);
-                }
-            }
-            return sb.ToString();
         }
 
         private void UpdateHoliday()
@@ -1004,11 +802,6 @@ namespace OffworkCountdown
                 message = GetSittingMessage(now);
             }
 
-            if (message != null)
-            {
-                PetSay(message);
-            }
-
             UpdateSittingLabel(now, message);
 
             reminderLabel.Text = message ?? string.Empty;
@@ -1152,8 +945,6 @@ namespace OffworkCountdown
                     catch
                     {
                     }
-
-                    PetSay(string.Format("喝口水，{0} ml", amount));
                 }
             }
 
@@ -1459,9 +1250,6 @@ namespace OffworkCountdown
         }
     }
 }
-
-
-
 
 
 
