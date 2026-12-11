@@ -258,12 +258,12 @@ namespace OffworkCountdown
 
         private void BuildControls()
         {
-            titleLabel = MakeLabel("下班倒计时", new Point(12, 6), new Size(160, 24), Color.FromArgb(244, 241, 234), new Font("Microsoft YaHei", 10, FontStyle.Bold), ContentAlignment.MiddleLeft);
+            titleLabel = MakeLabel("下班倒计时", new Point(8, 4), new Size(150, 22), Color.FromArgb(244, 241, 234), new Font("Microsoft YaHei", 9.5f, FontStyle.Bold), ContentAlignment.MiddleLeft);
 
             settingsBtn = new Button();
             settingsBtn.Text = "⚙";
-            settingsBtn.Location = new Point(340, 4);
-            settingsBtn.Size = new Size(32, 26);
+            settingsBtn.Location = new Point(275, 2);
+            settingsBtn.Size = new Size(28, 22);
             settingsBtn.FlatStyle = FlatStyle.Flat;
             settingsBtn.BackColor = Color.FromArgb(43, 47, 53);
             settingsBtn.ForeColor = Color.FromArgb(169, 164, 154);
@@ -272,8 +272,8 @@ namespace OffworkCountdown
             settingsBtn.Click += OnSettingsClick;
 
             themeBtn = new Button();
-            themeBtn.Location = new Point(302, 4);
-            themeBtn.Size = new Size(32, 26);
+            themeBtn.Location = new Point(239, 2);
+            themeBtn.Size = new Size(28, 22);
             themeBtn.FlatStyle = FlatStyle.Flat;
             themeBtn.FlatAppearance.BorderSize = 0;
             themeBtn.BackColor = Color.FromArgb(43, 47, 53);
@@ -282,52 +282,53 @@ namespace OffworkCountdown
 
             closeBtn = new Button();
             closeBtn.Text = "×";
-            closeBtn.Location = new Point(378, 4);
-            closeBtn.Size = new Size(26, 26);
+            closeBtn.Location = new Point(304, 2);
+            closeBtn.Size = new Size(24, 22);
             closeBtn.FlatStyle = FlatStyle.Flat;
             closeBtn.BackColor = Color.Transparent;
             closeBtn.ForeColor = Color.FromArgb(169, 164, 154);
             closeBtn.FlatAppearance.BorderSize = 0;
-            closeBtn.Font = new Font("Microsoft YaHei", 12);
+            closeBtn.Font = new Font("Microsoft YaHei", 11);
             closeBtn.Click += delegate { Close(); };
 
-            countdownLabel = MakeLabel("00:00:00", new Point(12, 30), new Size(396, 42), Color.FromArgb(255, 209, 102), new Font("Consolas", 19, FontStyle.Bold), ContentAlignment.MiddleCenter);
-            targetLabel = MakeLabel("距离 --:-- 下班", new Point(12, 70), new Size(396, 16), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8.5f), ContentAlignment.MiddleCenter);
+            countdownLabel = MakeLabel("00:00:00", new Point(8, 24), new Size(316, 36), Color.FromArgb(255, 209, 102), new Font("Consolas", 16, FontStyle.Bold), ContentAlignment.MiddleCenter);
+            targetLabel = MakeLabel("距离 --:-- 下班", new Point(8, 60), new Size(316, 14), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8f), ContentAlignment.MiddleCenter);
 
-            earnedLabel = MakeLabel("今日已赚 -- 元", new Point(12, 110), new Size(196, 20), Color.FromArgb(244, 241, 234), new Font("Microsoft YaHei", 9, FontStyle.Bold), ContentAlignment.MiddleLeft);
+            earnedLabel = MakeLabel("今日已赚 -- 元", new Point(8, 102), new Size(180, 18), Color.FromArgb(244, 241, 234), new Font("Microsoft YaHei", 8.5f, FontStyle.Bold), ContentAlignment.MiddleLeft);
             earnedLabel.AutoEllipsis = true;
-            convertLabel = MakeLabel("", new Point(12, 132), new Size(196, 18), Color.FromArgb(180, 220, 160), new Font("Microsoft YaHei", 8f), ContentAlignment.MiddleLeft);
+            convertLabel = MakeLabel("", new Point(8, 120), new Size(180, 16), Color.FromArgb(180, 220, 160), new Font("Microsoft YaHei", 8f), ContentAlignment.MiddleLeft);
             convertLabel.AutoEllipsis = true;
-            statusLabel = MakeLabel("--", new Point(220, 110), new Size(188, 20), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleLeft);
-            holidayLabel = MakeLabel("距下一个法定节假日 -- 天", new Point(220, 132), new Size(188, 18), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleLeft);
+            statusLabel = MakeLabel("--", new Point(196, 102), new Size(128, 18), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8.5f), ContentAlignment.MiddleLeft);
+            holidayLabel = MakeLabel("距下一个法定节假日 -- 天", new Point(196, 120), new Size(128, 16), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 8.5f), ContentAlignment.MiddleLeft);
 
-            waterLabel = MakeLabel("今日饮水 0/1500 ml", new Point(12, 156), new Size(196, 18), Color.FromArgb(120, 190, 255), new Font("Microsoft YaHei", 8.5f, FontStyle.Bold), ContentAlignment.MiddleLeft);
+            waterLabel = MakeLabel("今日饮水 0/1500 ml", new Point(8, 140), new Size(180, 16), Color.FromArgb(120, 190, 255), new Font("Microsoft YaHei", 8f, FontStyle.Bold), ContentAlignment.MiddleLeft);
             waterLabel.AutoEllipsis = true;
-            sittingLabel = MakeLabel("久坐 --", new Point(220, 156), new Size(188, 18), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8.5f), ContentAlignment.MiddleLeft);
+            sittingLabel = MakeLabel("久坐 --", new Point(196, 140), new Size(128, 16), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8f), ContentAlignment.MiddleLeft);
 
-            reminderLabel = MakeLabel("", new Point(12, 176), new Size(396, 18), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 9, FontStyle.Bold), ContentAlignment.MiddleCenter);
+            reminderLabel = MakeLabel("", new Point(8, 158), new Size(316, 16), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 8.5f, FontStyle.Bold), ContentAlignment.MiddleCenter);
             reminderLabel.Visible = false;
-            encourageLabel = MakeLabel("", new Point(12, 194), new Size(396, 18), Color.FromArgb(180, 220, 160), new Font("Microsoft YaHei", 8.5f), ContentAlignment.MiddleCenter);
+            encourageLabel = MakeLabel("", new Point(8, 176), new Size(316, 16), Color.FromArgb(180, 220, 160), new Font("Microsoft YaHei", 8f), ContentAlignment.MiddleCenter);
 
             settingsPanel = new Panel();
-            settingsPanel.Location = new Point(12, 220);
-            settingsPanel.Size = new Size(396, 88);
+            settingsPanel.Location = new Point(8, 190);
+            settingsPanel.Size = new Size(316, 84);
             settingsPanel.BackColor = Color.Transparent;
             settingsPanel.Visible = state.SettingsOpen;
 
-            salaryLabel = MakeLabel("月薪(元)", new Point(0, 12), new Size(64, 24), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleLeft);
-            salaryBox = MakeTextBox(new Point(66, 8), new Size(90, 28), state.MonthlySalary.ToString("0.##", CultureInfo.InvariantCulture));
+            salaryLabel = MakeLabel("月薪(元)", new Point(0, 8), new Size(58, 22), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8.5f), ContentAlignment.MiddleLeft);
+            salaryBox = MakeTextBox(new Point(58, 4), new Size(84, 26), state.MonthlySalary.ToString("0.##", CultureInfo.InvariantCulture));
 
-            startLabel = MakeLabel("上班时间", new Point(176, 12), new Size(64, 24), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleLeft);
-            startBox = MakeTextBox(new Point(242, 8), new Size(90, 28), FormatTime(state.StartHour, state.StartMinute));
+            startLabel = MakeLabel("上班时间", new Point(148, 8), new Size(56, 22), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8.5f), ContentAlignment.MiddleLeft);
+            startBox = MakeTextBox(new Point(202, 4), new Size(78, 26), FormatTime(state.StartHour, state.StartMinute));
 
-            timeLabel = MakeLabel("下班时间", new Point(0, 50), new Size(64, 24), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleLeft);
-            timeBox = MakeTextBox(new Point(66, 46), new Size(90, 28), FormatTime(state.OffHour, state.OffMinute));
+            timeLabel = MakeLabel("下班时间", new Point(0, 44), new Size(58, 22), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 8.5f), ContentAlignment.MiddleLeft);
+            timeBox = MakeTextBox(new Point(58, 40), new Size(84, 26), FormatTime(state.OffHour, state.OffMinute));
 
             workdayBox = new CheckBox();
             workdayBox.Text = "仅计算工作日";
-            workdayBox.Location = new Point(242, 50);
+            workdayBox.Location = new Point(202, 44);
             workdayBox.AutoSize = true;
+            workdayBox.Font = new Font("Microsoft YaHei", 8.5f);
             workdayBox.Checked = state.WorkdayOnly;
             workdayBox.ForeColor = Color.FromArgb(169, 164, 154);
             workdayBox.BackColor = Color.Transparent;
@@ -362,7 +363,7 @@ namespace OffworkCountdown
             Controls.Add(encourageLabel);
             Controls.Add(settingsPanel);
 
-            ClientSize = state.SettingsOpen ? new Size(420, 316) : new Size(420, 216);
+            ClientSize = state.SettingsOpen ? new Size(332, 274) : new Size(332, 200);
 
             salaryBox.LostFocus += delegate { ApplySalary(); };
             salaryBox.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Return) ApplySalary(); };
@@ -450,7 +451,7 @@ namespace OffworkCountdown
         {
             state.SettingsOpen = !state.SettingsOpen;
             settingsPanel.Visible = state.SettingsOpen;
-            ClientSize = state.SettingsOpen ? new Size(420, 316) : new Size(420, 216);
+            ClientSize = state.SettingsOpen ? new Size(332, 274) : new Size(332, 200);
             SaveState();
         }
 
@@ -688,11 +689,11 @@ namespace OffworkCountdown
         {
             DateTime now = DateTime.Now;
             DayOfWeek day = now.DayOfWeek;
-            string weekName = GetWeekdayName(day);
+            string weekName = GetShortWeekdayName(day);
 
             if (day == DayOfWeek.Saturday || day == DayOfWeek.Sunday)
             {
-                statusLabel.Text = "今天" + weekName + " · 休息";
+                statusLabel.Text = weekName + " · 周末";
             }
             else
             {
@@ -765,6 +766,20 @@ namespace OffworkCountdown
                 case DayOfWeek.Friday: return "星期五";
                 case DayOfWeek.Saturday: return "星期六";
                 default: return "星期日";
+            }
+        }
+
+        private string GetShortWeekdayName(DayOfWeek day)
+        {
+            switch (day)
+            {
+                case DayOfWeek.Monday: return "周一";
+                case DayOfWeek.Tuesday: return "周二";
+                case DayOfWeek.Wednesday: return "周三";
+                case DayOfWeek.Thursday: return "周四";
+                case DayOfWeek.Friday: return "周五";
+                case DayOfWeek.Saturday: return "周六";
+                default: return "周日";
             }
         }
 
@@ -1084,10 +1099,10 @@ namespace OffworkCountdown
         {
             Label label = new Label();
             label.Text = "+" + perSecond.ToString("N4", CultureInfo.CurrentCulture) + " 元";
-            label.Width = 196;
-            label.Height = 18;
-            label.Left = 12;
-            label.Top = 90;
+            label.Width = 180;
+            label.Height = 16;
+            label.Left = 8;
+            label.Top = 76;
             label.TextAlign = ContentAlignment.MiddleCenter;
             label.Font = new Font("Microsoft YaHei", 8.5f, FontStyle.Bold);
             label.BackColor = Color.Transparent;
@@ -1098,8 +1113,8 @@ namespace OffworkCountdown
             FloatItem item = new FloatItem();
             item.Label = label;
             item.Start = DateTime.Now;
-            item.StartY = 90;
-            item.EndY = 104;
+            item.StartY = 76;
+            item.EndY = 84;
             item.BaseColor = Color.FromArgb(180, 220, 160);
             floatLabels.Add(item);
         }
@@ -1235,6 +1250,11 @@ namespace OffworkCountdown
         }
     }
 }
+
+
+
+
+
 
 
 
