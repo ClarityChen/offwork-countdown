@@ -660,34 +660,68 @@ namespace OffworkCountdown
             if (day == DayOfWeek.Saturday || day == DayOfWeek.Sunday)
             {
                 statusLabel.Text = "今天" + weekName;
-                encourageLabel.Text = day == DayOfWeek.Saturday ? "周末好好充电，不用惦记倒计时。" : "明天又是新的一周，今天先好好休息。";
-                return;
             }
-
-            int workdaysToWeekend = (int)DayOfWeek.Friday - (int)day;
-            statusLabel.Text = string.Format("今天{0} · 距周末还有 {1} 个工作日", weekName, workdaysToWeekend);
-
-            string encourage;
-            switch (day)
+            else
             {
-                case DayOfWeek.Monday:
-                    encourage = "新的一周开头，先把节奏稳住。";
-                    break;
-                case DayOfWeek.Tuesday:
-                    encourage = "周二已经过半程，再坚持一下。";
-                    break;
-                case DayOfWeek.Wednesday:
-                    encourage = "明天星期四，熬过周五就周末！";
-                    break;
-                case DayOfWeek.Thursday:
-                    encourage = "明天就是周五，胜利在望。";
-                    break;
-                default:
-                    encourage = "再撑一会儿，今晚就是周末。";
-                    break;
+                int workdaysToWeekend = (int)DayOfWeek.Friday - (int)day;
+                statusLabel.Text = string.Format("今天{0} · 距周末还有 {1} 个工作日", weekName, workdaysToWeekend);
             }
-            encourageLabel.Text = encourage;
+
+            encourageLabel.Text = GetDailyQuote(now);
         }
+
+        private string GetDailyQuote(DateTime now)
+        {
+            for (int i = 0; i < Holidays.Length; i++)
+            {
+                if (Holidays[i].Date.Date == now.Date)
+                {
+                    return string.Format("今天是{0}，把工作暂时忘掉。", Holidays[i].Name);
+                }
+            }
+
+            bool weekend = now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday;
+            string[] pool = weekend ? WeekendQuotes : WeekdayQuotes;
+            int seed = now.Year * 1000 + now.DayOfYear;
+            int index = new Random(seed).Next(0, pool.Length);
+            return pool[index];
+        }
+
+        private static readonly string[] WeekdayQuotes = new string[]
+        {
+            "今天的状态：人在工位，心在远方。",
+            "先把眼前这一格进度条走完。",
+            "摸鱼是权利，交付是义务。",
+            "不求惊艳全场，只求准点下班。",
+            "表格会填完的，代码会跑通的，你也会下班的。",
+            "今天也是靠咖啡因和责任心撑住的一天。",
+            "提醒一下：你的努力已经按秒结算了。",
+            "会议是免费的，时间不是。",
+            "效率高的人，才有资格慢慢喝水。",
+            "再难的需求，也挡不住六点的钟。",
+            "把今天过成一句「还行」，已经很了不起。",
+            "你不是在打工，你是在给未来的自己攒选项。",
+            "有事做，有人爱，有下班时间，就算赢。",
+            "别急着证明自己，先把自己哄好。",
+            "今天的 KPI 是：不内耗。",
+            "工位可以困住人，困不住下班的心。",
+            "允许自己做得刚刚好，不用每次都满分。",
+            "屏幕再亮，也不如窗外的天。",
+            "慢慢来，比较快。",
+            "今天也请把「拒绝」当成一项技能使用。"
+        };
+
+        private static readonly string[] WeekendQuotes = new string[]
+        {
+            "周末的正确用法：不打开工作群。",
+            "今天没有倒计时，只有想几点起就几点起。",
+            "把手机调成静音，把自己调成松弛。",
+            "该躺平就躺平，这也是在充电。",
+            "周末不需要计划，需要的是不被打扰。",
+            "去晒晒太阳，比优化任何流程都管用。",
+            "工作日欠自己的觉，今天补回来。",
+            "愿你今天的烦恼，只有「吃什么」。"
+        };
 
         private string GetWeekdayName(DayOfWeek day)
         {
