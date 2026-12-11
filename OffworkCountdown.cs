@@ -964,8 +964,26 @@ namespace OffworkCountdown
             new ConvertItem("古丽花儿", "顿", 80),
             new ConvertItem("原神小月卡", "张", 30),
             new ConvertItem("地铁", "趟", 5),
-            new ConvertItem("羽毛球场地费", "小时", 40),
-            new ConvertItem("猫罐头", "个", 12)
+            new ConvertItem("羽毛球场地费", "小时", 30),
+            new ConvertItem("猫罐头", "个", 8),
+            new ConvertItem("乒乓球", "个", 3),
+            new ConvertItem("乒乓球场地费", "小时", 25),
+            new ConvertItem("2L 大可乐", "瓶", 7),
+            new ConvertItem("2L 大雪碧", "瓶", 7),
+            new ConvertItem("煎饼果子", "套", 8),
+            new ConvertItem("老豆腐脑", "碗", 5),
+            new ConvertItem("天津大麻花", "根", 10),
+            new ConvertItem("螺蛳粉", "袋", 10),
+            new ConvertItem("泡面", "桶", 5),
+            new ConvertItem("卤蛋", "个", 2),
+            new ConvertItem("冰美式", "杯", 15),
+            new ConvertItem("共享单车", "次", 1.5),
+            new ConvertItem("电费", "度", 0.5),
+            new ConvertItem("猫砂", "袋", 40),
+            new ConvertItem("宠物洗澡", "次", 80),
+            new ConvertItem("电影票", "张", 45),
+            new ConvertItem("打印一页", "页", 0.5),
+            new ConvertItem("一次性雨伞", "把", 10)
         };
 
         private void SpawnIncome(double perSecond)
