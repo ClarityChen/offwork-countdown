@@ -186,6 +186,9 @@ namespace OffworkCountdown
         private DateTime waterUntil = DateTime.MinValue;
         private Random waterRandom = new Random();
         private bool remindersPrimed;
+        private const int ConvertMinutes = 10;
+        private int convertIndex = -1;
+        private DateTime convertNext = DateTime.MinValue;
 
         public MainForm()
         {
@@ -905,12 +908,65 @@ namespace OffworkCountdown
                 return;
             }
 
-            double milkTea = todayEarned / 15.0;
-            double monthCard = todayEarned / 30.0;
-            double metro = todayEarned / 5.0;
+            DateTime now = DateTime.Now;
+            if (convertIndex < 0 || now >= convertNext)
+            {
+                PickConvertItem();
+                convertNext = now.AddMinutes(ConvertMinutes);
+            }
 
-            convertLabel.Text = string.Format("≈ {0:N1} 杯奶茶 · {1:N1} 张小月卡 · {2:N0} 趟地铁", milkTea, monthCard, metro);
+            ConvertItem item = ConvertItems[convertIndex];
+            double count = todayEarned / item.Price;
+            string countText = count >= 100 ? count.ToString("N0") : count.ToString("N1");
+
+            convertLabel.Text = string.Format("≈ {0} {1}{2}（{3} 元）", countText, item.Unit, item.Name, item.Price.ToString("0.##"));
         }
+
+        private void PickConvertItem()
+        {
+            if (ConvertItems.Length <= 1)
+            {
+                convertIndex = 0;
+                return;
+            }
+
+            int next = convertIndex;
+            while (next == convertIndex)
+            {
+                next = waterRandom.Next(0, ConvertItems.Length);
+            }
+            convertIndex = next;
+        }
+
+        private class ConvertItem
+        {
+            public string Name;
+            public string Unit;
+            public double Price;
+
+            public ConvertItem(string name, string unit, double price)
+            {
+                Name = name;
+                Unit = unit;
+                Price = price;
+            }
+        }
+
+        private static readonly ConvertItem[] ConvertItems = new ConvertItem[]
+        {
+            new ConvertItem("奶茶", "杯", 15),
+            new ConvertItem("醋椒豆腐", "份", 15),
+            new ConvertItem("馒头", "个", 1),
+            new ConvertItem("豆包订阅", "个月", 68),
+            new ConvertItem("卡尔老师的杯子", "个", 150),
+            new ConvertItem("罗森包子", "个", 2.9),
+            new ConvertItem("卡尔老师的生活费", "个月", 50),
+            new ConvertItem("古丽花儿", "顿", 80),
+            new ConvertItem("原神小月卡", "张", 30),
+            new ConvertItem("地铁", "趟", 5),
+            new ConvertItem("羽毛球场地费", "小时", 40),
+            new ConvertItem("猫罐头", "个", 12)
+        };
 
         private void SpawnIncome(double perSecond)
         {
