@@ -164,6 +164,9 @@ namespace OffworkCountdown
         private Point dragOffset;
         private bool overtimeMode;
         private DateTime overtimeStart;
+        private const int SittingMinutes = 50;
+        private int sittingCycle;
+        private DateTime sittingUntil = DateTime.MinValue;
 
         public MainForm()
         {
@@ -684,8 +687,61 @@ namespace OffworkCountdown
                 message = "准备下班啦！";
             }
 
+            if (message == null)
+            {
+                message = GetSittingMessage(now);
+            }
+
             reminderLabel.Text = message ?? string.Empty;
             reminderLabel.Visible = message != null;
+        }
+
+        private string GetSittingMessage(DateTime now)
+        {
+            if (state.WorkdayOnly && (now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday))
+            {
+                sittingCycle = 0;
+                return null;
+            }
+
+            DateTime start = new DateTime(now.Year, now.Month, now.Day, state.StartHour, state.StartMinute, 0);
+            DateTime end = new DateTime(now.Year, now.Month, now.Day, state.OffHour, state.OffMinute, 0);
+            if (end <= start)
+            {
+                end = start.AddHours(8);
+            }
+
+            if (now < start || now >= end)
+            {
+                sittingCycle = 0;
+                return null;
+            }
+
+            DateTime lunchStart = new DateTime(now.Year, now.Month, now.Day, 12, 0, 0);
+            DateTime lunchEnd = new DateTime(now.Year, now.Month, now.Day, 13, 30, 0);
+            double lunchDaily = OverlapSeconds(start, end, lunchStart, lunchEnd);
+            double dailySeconds = Math.Max(1, (end - start).TotalSeconds - lunchDaily);
+            double workSeconds = GetTodayWorkSeconds(now, start, end, dailySeconds, lunchStart, lunchEnd);
+
+            int cycle = (int)(workSeconds / (SittingMinutes * 60));
+            if (cycle > sittingCycle)
+            {
+                sittingCycle = cycle;
+                sittingUntil = now.AddSeconds(60);
+                try
+                {
+                    System.Media.SystemSounds.Asterisk.Play();
+                }
+                catch
+                {
+                }
+            }
+
+            if (now < sittingUntil)
+            {
+                return string.Format("已连续坐 {0} 分钟，起来走两步", cycle * SittingMinutes);
+            }
+            return null;
         }
 
         private void UpdateIncome()
