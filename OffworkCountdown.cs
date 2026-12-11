@@ -1,0 +1,848 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Windows.Forms;
+
+namespace OffworkCountdown
+{
+    internal static class Program
+    {
+        [STAThread]
+        private static void Main()
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new MainForm());
+        }
+    }
+
+    public class Settings
+    {
+        public int OffHour;
+        public int OffMinute;
+        public int StartHour;
+        public int StartMinute;
+        public double MonthlySalary;
+        public int WorkDays;
+        public bool WorkdayOnly;
+        public bool SettingsOpen;
+        public bool LightMode;
+        public int? Left;
+        public int? Top;
+
+        public Settings()
+        {
+            OffHour = 18;
+            OffMinute = 0;
+            StartHour = 9;
+            StartMinute = 0;
+            MonthlySalary = 0;
+            WorkDays = 22;
+            WorkdayOnly = true;
+            SettingsOpen = false;
+            LightMode = false;
+            Left = null;
+            Top = null;
+        }
+
+        private static string GetPath()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OffworkCountdownWidget.ini");
+        }
+
+        public static Settings Load()
+        {
+            Settings s = new Settings();
+            try
+            {
+                string path = GetPath();
+                if (File.Exists(path))
+                {
+                    string[] lines = File.ReadAllLines(path);
+                    foreach (string raw in lines)
+                    {
+                        string line = raw.Trim();
+                        int idx = line.IndexOf('=');
+                        if (idx > 0)
+                        {
+                            Apply(s, line.Substring(0, idx), line.Substring(idx + 1));
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return s;
+        }
+
+        private static void Apply(Settings s, string key, string val)
+        {
+            int i;
+            double d;
+            bool b;
+
+            switch (key)
+            {
+                case "OffHour": if (int.TryParse(val, out i)) s.OffHour = i; break;
+                case "OffMinute": if (int.TryParse(val, out i)) s.OffMinute = i; break;
+                case "StartHour": if (int.TryParse(val, out i)) s.StartHour = i; break;
+                case "StartMinute": if (int.TryParse(val, out i)) s.StartMinute = i; break;
+                case "MonthlySalary": if (double.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) s.MonthlySalary = d; break;
+                case "WorkDays": if (int.TryParse(val, out i)) s.WorkDays = i; break;
+                case "WorkdayOnly": if (bool.TryParse(val, out b)) s.WorkdayOnly = b; break;
+                case "SettingsOpen": if (bool.TryParse(val, out b)) s.SettingsOpen = b; break;
+                case "LightMode": if (bool.TryParse(val, out b)) s.LightMode = b; break;
+                case "Left": if (int.TryParse(val, out i)) s.Left = i; break;
+                case "Top": if (int.TryParse(val, out i)) s.Top = i; break;
+            }
+        }
+
+        public void Save()
+        {
+            try
+            {
+                string[] lines = new string[]
+                {
+                    "OffHour=" + OffHour.ToString(CultureInfo.InvariantCulture),
+                    "OffMinute=" + OffMinute.ToString(CultureInfo.InvariantCulture),
+                    "StartHour=" + StartHour.ToString(CultureInfo.InvariantCulture),
+                    "StartMinute=" + StartMinute.ToString(CultureInfo.InvariantCulture),
+                    "MonthlySalary=" + MonthlySalary.ToString(CultureInfo.InvariantCulture),
+                    "WorkDays=" + WorkDays.ToString(CultureInfo.InvariantCulture),
+                    "WorkdayOnly=" + WorkdayOnly.ToString(CultureInfo.InvariantCulture),
+                    "SettingsOpen=" + SettingsOpen.ToString(CultureInfo.InvariantCulture),
+                    "LightMode=" + LightMode.ToString(CultureInfo.InvariantCulture),
+                    "Left=" + (Left.HasValue ? Left.Value.ToString(CultureInfo.InvariantCulture) : string.Empty),
+                    "Top=" + (Top.HasValue ? Top.Value.ToString(CultureInfo.InvariantCulture) : string.Empty)
+                };
+                File.WriteAllLines(GetPath(), lines, System.Text.Encoding.UTF8);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    public class MainForm : Form
+    {
+        private class FloatItem
+        {
+            public Label Label;
+            public DateTime Start;
+            public double StartY;
+            public double EndY;
+            public Color BaseColor;
+        }
+
+        private Settings state;
+        private Label titleLabel;
+        private Label countdownLabel;
+        private Label targetLabel;
+        private Label earnedLabel;
+        private Label reminderLabel;
+        private Label statusLabel;
+        private Label encourageLabel;
+        private Label holidayLabel;
+        private Label salaryLabel;
+        private Label startLabel;
+        private Label timeLabel;
+        private Button settingsBtn;
+        private Button themeBtn;
+        private Button closeBtn;
+        private Panel settingsPanel;
+        private TextBox salaryBox;
+        private TextBox startBox;
+        private TextBox timeBox;
+        private CheckBox workdayBox;
+        private Timer timer;
+        private Timer animationTimer;
+        private List<FloatItem> floatLabels;
+        private bool dragging;
+        private Point dragOffset;
+
+        public MainForm()
+        {
+            state = Settings.Load();
+            floatLabels = new List<FloatItem>();
+
+            Text = "下班倒计时";
+            Width = 300;
+            FormBorderStyle = FormBorderStyle.None;
+            TopMost = true;
+            ShowInTaskbar = true;
+            MinimizeBox = false;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Color.FromArgb(34, 37, 42);
+            ForeColor = Color.FromArgb(244, 241, 234);
+
+            if (state.Left.HasValue && state.Top.HasValue)
+            {
+                Left = state.Left.Value;
+                Top = state.Top.Value;
+            }
+            else
+            {
+                Left = 80;
+                Top = 80;
+            }
+
+            BuildControls();
+            ApplyTheme();
+
+            timer = new Timer();
+            timer.Interval = 1000;
+            timer.Tick += OnTick;
+            timer.Start();
+
+            animationTimer = new Timer();
+            animationTimer.Interval = 30;
+            animationTimer.Tick += OnAnimationTick;
+            animationTimer.Start();
+
+            UpdateDisplay();
+        }
+
+        private void BuildControls()
+        {
+            titleLabel = MakeLabel("下班倒计时", new Point(16, 12), new Size(140, 24), Color.FromArgb(244, 241, 234), new Font("Microsoft YaHei", 10, FontStyle.Bold), ContentAlignment.MiddleLeft);
+
+            settingsBtn = new Button();
+            settingsBtn.Text = "⚙";
+            settingsBtn.Location = new Point(206, 10);
+            settingsBtn.Size = new Size(34, 28);
+            settingsBtn.FlatStyle = FlatStyle.Flat;
+            settingsBtn.BackColor = Color.FromArgb(43, 47, 53);
+            settingsBtn.ForeColor = Color.FromArgb(169, 164, 154);
+            settingsBtn.FlatAppearance.BorderSize = 0;
+            settingsBtn.Font = new Font("Segoe UI Symbol", 11);
+            settingsBtn.Click += OnSettingsClick;
+
+            themeBtn = new Button();
+            themeBtn.Location = new Point(172, 10);
+            themeBtn.Size = new Size(34, 28);
+            themeBtn.FlatStyle = FlatStyle.Flat;
+            themeBtn.FlatAppearance.BorderSize = 0;
+            themeBtn.BackColor = Color.FromArgb(43, 47, 53);
+            themeBtn.Click += OnThemeClick;
+            themeBtn.Paint += OnThemePaint;
+
+            closeBtn = new Button();
+            closeBtn.Text = "×";
+            closeBtn.Location = new Point(248, 10);
+            closeBtn.Size = new Size(28, 28);
+            closeBtn.FlatStyle = FlatStyle.Flat;
+            closeBtn.BackColor = Color.Transparent;
+            closeBtn.ForeColor = Color.FromArgb(169, 164, 154);
+            closeBtn.FlatAppearance.BorderSize = 0;
+            closeBtn.Font = new Font("Microsoft YaHei", 12);
+            closeBtn.Click += delegate { Close(); };
+
+            countdownLabel = MakeLabel("00:00:00", new Point(10, 36), new Size(280, 38), Color.FromArgb(255, 209, 102), new Font("Consolas", 16, FontStyle.Bold), ContentAlignment.MiddleCenter);
+            targetLabel = MakeLabel("距离 --:-- 下班", new Point(10, 78), new Size(280, 20), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
+            earnedLabel = MakeLabel("今日已赚 -- 元", new Point(10, 130), new Size(280, 20), Color.FromArgb(244, 241, 234), new Font("Microsoft YaHei", 9, FontStyle.Bold), ContentAlignment.MiddleCenter);
+            reminderLabel = MakeLabel("", new Point(10, 106), new Size(280, 20), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 9, FontStyle.Bold), ContentAlignment.MiddleCenter);
+            reminderLabel.Visible = false;
+            statusLabel = MakeLabel("今天 --", new Point(10, 152), new Size(280, 20), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
+            encourageLabel = MakeLabel("", new Point(10, 174), new Size(280, 20), Color.FromArgb(180, 220, 160), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
+            holidayLabel = MakeLabel("距下一个法定节假日 -- 天", new Point(10, 196), new Size(280, 20), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
+
+            settingsPanel = new Panel();
+            settingsPanel.Location = new Point(16, 224);
+            settingsPanel.Size = new Size(268, 124);
+            settingsPanel.BackColor = Color.Transparent;
+            settingsPanel.Visible = state.SettingsOpen;
+
+            salaryLabel = MakeLabel("月薪(元)", new Point(0, 6), new Size(70, 24), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleLeft);
+            salaryBox = MakeTextBox(new Point(80, 2), new Size(100, 28), state.MonthlySalary.ToString("0.##", CultureInfo.InvariantCulture));
+
+            startLabel = MakeLabel("上班时间", new Point(0, 38), new Size(70, 24), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleLeft);
+            startBox = MakeTextBox(new Point(80, 34), new Size(100, 28), FormatTime(state.StartHour, state.StartMinute));
+
+            timeLabel = MakeLabel("下班时间", new Point(0, 70), new Size(70, 24), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleLeft);
+            timeBox = MakeTextBox(new Point(80, 66), new Size(100, 28), FormatTime(state.OffHour, state.OffMinute));
+
+            workdayBox = new CheckBox();
+            workdayBox.Text = "仅计算工作日";
+            workdayBox.Location = new Point(0, 102);
+            workdayBox.AutoSize = true;
+            workdayBox.Checked = state.WorkdayOnly;
+            workdayBox.ForeColor = Color.FromArgb(169, 164, 154);
+            workdayBox.BackColor = Color.Transparent;
+            workdayBox.CheckedChanged += delegate
+            {
+                state.WorkdayOnly = workdayBox.Checked;
+                SaveState();
+                UpdateDisplay();
+            };
+
+            settingsPanel.Controls.Add(salaryLabel);
+            settingsPanel.Controls.Add(salaryBox);
+            settingsPanel.Controls.Add(startLabel);
+            settingsPanel.Controls.Add(startBox);
+            settingsPanel.Controls.Add(timeLabel);
+            settingsPanel.Controls.Add(timeBox);
+            settingsPanel.Controls.Add(workdayBox);
+
+            Controls.Add(titleLabel);
+            Controls.Add(themeBtn);
+            Controls.Add(settingsBtn);
+            Controls.Add(closeBtn);
+            Controls.Add(countdownLabel);
+            Controls.Add(targetLabel);
+            Controls.Add(earnedLabel);
+            Controls.Add(reminderLabel);
+            Controls.Add(statusLabel);
+            Controls.Add(encourageLabel);
+            Controls.Add(holidayLabel);
+            Controls.Add(settingsPanel);
+
+            ClientSize = state.SettingsOpen ? new Size(300, 364) : new Size(300, 224);
+
+            salaryBox.LostFocus += delegate { ApplySalary(); };
+            salaryBox.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Return) ApplySalary(); };
+
+            startBox.LostFocus += delegate { ApplyStartTime(); };
+            startBox.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Return) ApplyStartTime(); };
+
+            timeBox.LostFocus += delegate { ApplyOffTime(); };
+            timeBox.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Return) ApplyOffTime(); };
+
+            AddDrag(titleLabel);
+            AddDrag(countdownLabel);
+            AddDrag(targetLabel);
+            AddDrag(earnedLabel);
+            AddDrag(reminderLabel);
+            AddDrag(statusLabel);
+            AddDrag(encourageLabel);
+            AddDrag(holidayLabel);
+            AddDrag(settingsPanel);
+
+            FormClosing += delegate { SaveState(); };
+        }
+
+        private Label MakeLabel(string text, Point location, Size size, Color foreColor, Font font, ContentAlignment alignment)
+        {
+            Label label = new Label();
+            label.Text = text;
+            label.Location = location;
+            label.Size = size;
+            label.ForeColor = foreColor;
+            label.Font = font;
+            label.BackColor = Color.Transparent;
+            label.TextAlign = alignment;
+            return label;
+        }
+
+        private TextBox MakeTextBox(Point location, Size size, string text)
+        {
+            TextBox box = new TextBox();
+            box.Location = location;
+            box.Size = size;
+            box.BackColor = Color.FromArgb(43, 47, 53);
+            box.ForeColor = Color.FromArgb(244, 241, 234);
+            box.BorderStyle = BorderStyle.FixedSingle;
+            box.Text = text;
+            return box;
+        }
+
+        private void AddDrag(Control control)
+        {
+            control.MouseDown += delegate(object s, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left)
+                {
+                    dragging = true;
+                    dragOffset = new Point(e.X, e.Y);
+                }
+            };
+
+            control.MouseMove += delegate(object s, MouseEventArgs e)
+            {
+                if (dragging)
+                {
+                    Left = e.X + Left - dragOffset.X;
+                    Top = e.Y + Top - dragOffset.Y;
+                }
+            };
+
+            control.MouseUp += delegate
+            {
+                dragging = false;
+                SaveState();
+            };
+        }
+
+        private void OnTick(object sender, EventArgs e)
+        {
+            UpdateDisplay();
+        }
+
+        private void OnSettingsClick(object sender, EventArgs e)
+        {
+            state.SettingsOpen = !state.SettingsOpen;
+            settingsPanel.Visible = state.SettingsOpen;
+            ClientSize = state.SettingsOpen ? new Size(300, 364) : new Size(300, 224);
+            SaveState();
+        }
+
+        private void OnThemeClick(object sender, EventArgs e)
+        {
+            state.LightMode = !state.LightMode;
+            SaveState();
+            ApplyTheme();
+        }
+
+        private void ApplyTheme()
+        {
+            Color back;
+            Color fore;
+            Color button;
+            Color muted;
+            Color boxBack;
+            Color boxFore;
+            Color accent;
+
+            if (state.LightMode)
+            {
+                back = Color.FromArgb(245, 246, 248);
+                fore = Color.FromArgb(38, 41, 47);
+                button = Color.FromArgb(232, 236, 241);
+                muted = Color.FromArgb(92, 97, 107);
+                boxBack = Color.White;
+                boxFore = Color.FromArgb(38, 41, 47);
+                accent = Color.FromArgb(217, 119, 6);
+            }
+            else
+            {
+                back = Color.FromArgb(34, 37, 42);
+                fore = Color.FromArgb(244, 241, 234);
+                button = Color.FromArgb(43, 47, 53);
+                muted = Color.FromArgb(169, 164, 154);
+                boxBack = Color.FromArgb(43, 47, 53);
+                boxFore = Color.FromArgb(244, 241, 234);
+                accent = Color.FromArgb(255, 209, 102);
+            }
+
+            BackColor = back;
+            ForeColor = fore;
+            titleLabel.ForeColor = fore;
+            targetLabel.ForeColor = muted;
+            earnedLabel.ForeColor = fore;
+            reminderLabel.ForeColor = Color.FromArgb(255, 145, 30);
+            countdownLabel.ForeColor = accent;
+            statusLabel.ForeColor = muted;
+            encourageLabel.ForeColor = state.LightMode ? Color.FromArgb(46, 125, 86) : Color.FromArgb(180, 220, 160);
+            holidayLabel.ForeColor = state.LightMode ? Color.FromArgb(196, 112, 12) : Color.FromArgb(255, 176, 66);
+            salaryLabel.ForeColor = muted;
+            startLabel.ForeColor = muted;
+            timeLabel.ForeColor = muted;
+
+            settingsBtn.BackColor = button;
+            settingsBtn.ForeColor = muted;
+            themeBtn.BackColor = button;
+            themeBtn.ForeColor = muted;
+            closeBtn.BackColor = Color.Transparent;
+            closeBtn.ForeColor = muted;
+
+            salaryBox.BackColor = boxBack;
+            salaryBox.ForeColor = boxFore;
+            startBox.BackColor = boxBack;
+            startBox.ForeColor = boxFore;
+            timeBox.BackColor = boxBack;
+            timeBox.ForeColor = boxFore;
+            workdayBox.ForeColor = muted;
+
+            themeBtn.Invalidate();
+        }
+
+        private void OnThemePaint(object sender, PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+            Color moon = state.LightMode ? Color.FromArgb(80, 85, 95) : Color.FromArgb(244, 241, 234);
+            Color sun = Color.FromArgb(255, 193, 7);
+            int cx = 17;
+            int cy = 14;
+            int r = 8;
+            Rectangle circle = new Rectangle(cx - r, cy - r, r * 2, r * 2);
+
+            using (Region left = new Region(new Rectangle(0, 0, 17, 28)))
+            using (Region right = new Region(new Rectangle(17, 0, 17, 28)))
+            {
+                g.Clip = left;
+                using (Brush moonBrush = new SolidBrush(moon))
+                {
+                    g.FillEllipse(moonBrush, circle);
+                }
+                using (Brush bgBrush = new SolidBrush(themeBtn.BackColor))
+                {
+                    g.FillEllipse(bgBrush, new Rectangle(cx - r + 3, cy - r, r * 2, r * 2));
+                }
+
+                g.Clip = right;
+                using (Brush sunBrush = new SolidBrush(sun))
+                {
+                    g.FillEllipse(sunBrush, circle);
+                }
+
+                g.ResetClip();
+            }
+        }
+
+        private void UpdateDisplay()
+        {
+            DateTime now = DateTime.Now;
+            DateTime target = new DateTime(now.Year, now.Month, now.Day, state.OffHour, state.OffMinute, 0);
+
+            if (target <= now)
+            {
+                target = target.AddDays(1);
+            }
+
+            if (state.WorkdayOnly)
+            {
+                while (target.DayOfWeek == DayOfWeek.Saturday || target.DayOfWeek == DayOfWeek.Sunday)
+                {
+                    target = target.AddDays(1);
+                }
+            }
+
+            TimeSpan diff = target - now;
+            DateTime lunchStart = new DateTime(now.Year, now.Month, now.Day, 12, 0, 0);
+            DateTime lunchEnd = new DateTime(now.Year, now.Month, now.Day, 13, 30, 0);
+            double lunchRemaining = target.Date == now.Date ? OverlapSeconds(now, target, lunchStart, lunchEnd) : 0;
+            double remainingSeconds = Math.Max(0, diff.TotalSeconds - lunchRemaining);
+
+            if (remainingSeconds <= 0)
+            {
+                countdownLabel.Text = "00:00:00";
+                targetLabel.Text = "已下班，等待下一次目标时间";
+            }
+            else
+            {
+                int hours = (int)Math.Floor(remainingSeconds / 3600);
+                int minutes = (int)Math.Floor(remainingSeconds / 60) % 60;
+                int seconds = (int)Math.Floor(remainingSeconds) % 60;
+                countdownLabel.Text = string.Format("{0:00}:{1:00}:{2:00}", hours, minutes, seconds);
+                targetLabel.Text = "距离 " + target.ToString("yyyy-MM-dd HH:mm") + " 下班";
+            }
+
+            UpdateIncome();
+            UpdateReminder();
+            UpdateStatus();
+            UpdateHoliday();
+        }
+
+        private void UpdateHoliday()
+        {
+            DateTime today = DateTime.Today;
+            for (int i = 0; i < Holidays.Length; i++)
+            {
+                TimeSpan span = Holidays[i].Date.Date - today;
+                int days = (int)span.TotalDays;
+
+                if (days == 0)
+                {
+                    holidayLabel.Text = "今天是" + Holidays[i].Name + "，假期快乐！";
+                    return;
+                }
+
+                if (days > 0)
+                {
+                    holidayLabel.Text = string.Format("距下一个法定节假日（{0}）还有 {1} 天", Holidays[i].Name, days);
+                    return;
+                }
+            }
+
+            holidayLabel.Text = "节假日表已到期，请补充新的日期";
+        }
+
+        private class HolidayItem
+        {
+            public DateTime Date;
+            public string Name;
+
+            public HolidayItem(int year, int month, int day, string name)
+            {
+                Date = new DateTime(year, month, day);
+                Name = name;
+            }
+        }
+
+        private static readonly HolidayItem[] Holidays = new HolidayItem[]
+        {
+            new HolidayItem(2026, 10, 1, "国庆节"),
+            new HolidayItem(2027, 1, 1, "元旦"),
+            new HolidayItem(2027, 2, 5, "春节"),
+            new HolidayItem(2027, 4, 5, "清明节"),
+            new HolidayItem(2027, 5, 1, "劳动节"),
+            new HolidayItem(2027, 6, 9, "端午节"),
+            new HolidayItem(2027, 9, 15, "中秋节"),
+            new HolidayItem(2027, 10, 1, "国庆节"),
+            new HolidayItem(2028, 1, 1, "元旦"),
+            new HolidayItem(2028, 1, 25, "春节")
+        };
+
+        private void UpdateStatus()
+        {
+            DateTime now = DateTime.Now;
+            DayOfWeek day = now.DayOfWeek;
+            string weekName = GetWeekdayName(day);
+
+            if (day == DayOfWeek.Saturday || day == DayOfWeek.Sunday)
+            {
+                statusLabel.Text = "今天" + weekName;
+                encourageLabel.Text = day == DayOfWeek.Saturday ? "周末好好充电，不用惦记倒计时。" : "明天又是新的一周，今天先好好休息。";
+                return;
+            }
+
+            int workdaysToWeekend = (int)DayOfWeek.Friday - (int)day;
+            statusLabel.Text = string.Format("今天{0} · 距周末还有 {1} 个工作日", weekName, workdaysToWeekend);
+
+            string encourage;
+            switch (day)
+            {
+                case DayOfWeek.Monday:
+                    encourage = "新的一周开头，先把节奏稳住。";
+                    break;
+                case DayOfWeek.Tuesday:
+                    encourage = "周二已经过半程，再坚持一下。";
+                    break;
+                case DayOfWeek.Wednesday:
+                    encourage = "明天星期四，熬过周五就周末！";
+                    break;
+                case DayOfWeek.Thursday:
+                    encourage = "明天就是周五，胜利在望。";
+                    break;
+                default:
+                    encourage = "再撑一会儿，今晚就是周末。";
+                    break;
+            }
+            encourageLabel.Text = encourage;
+        }
+
+        private string GetWeekdayName(DayOfWeek day)
+        {
+            switch (day)
+            {
+                case DayOfWeek.Monday: return "星期一";
+                case DayOfWeek.Tuesday: return "星期二";
+                case DayOfWeek.Wednesday: return "星期三";
+                case DayOfWeek.Thursday: return "星期四";
+                case DayOfWeek.Friday: return "星期五";
+                case DayOfWeek.Saturday: return "星期六";
+                default: return "星期日";
+            }
+        }
+
+        private void UpdateReminder()
+        {
+            DateTime now = DateTime.Now;
+            string message = null;
+
+            if (now.Hour == 11 && now.Minute == 50)
+            {
+                message = "午饭时间到！";
+            }
+            else if (now.Hour == 17 && now.Minute == 50)
+            {
+                message = "准备下班啦！";
+            }
+
+            reminderLabel.Text = message ?? string.Empty;
+            reminderLabel.Visible = message != null;
+        }
+
+        private void UpdateIncome()
+        {
+            if (state.MonthlySalary <= 0)
+            {
+                earnedLabel.Text = "今日已赚 -- 元";
+                return;
+            }
+
+            DateTime now = DateTime.Now;
+            DateTime start = new DateTime(now.Year, now.Month, now.Day, state.StartHour, state.StartMinute, 0);
+            DateTime end = new DateTime(now.Year, now.Month, now.Day, state.OffHour, state.OffMinute, 0);
+
+            if (end <= start)
+            {
+                end = start.AddHours(8);
+            }
+
+            DateTime lunchStart = new DateTime(now.Year, now.Month, now.Day, 12, 0, 0);
+            DateTime lunchEnd = new DateTime(now.Year, now.Month, now.Day, 13, 30, 0);
+            double lunchDaily = OverlapSeconds(start, end, lunchStart, lunchEnd);
+            double dailySeconds = Math.Max(1, (end - start).TotalSeconds - lunchDaily);
+            double monthlySeconds = Math.Max(1, state.WorkDays * dailySeconds);
+            double perSecond = state.MonthlySalary / monthlySeconds;
+            double workSeconds = GetTodayWorkSeconds(now, start, end, dailySeconds, lunchStart, lunchEnd);
+            double todayEarned = perSecond * workSeconds;
+
+            earnedLabel.Text = string.Format("今日已赚 {0:N2} 元", todayEarned);
+            if (workSeconds > 0)
+            {
+                SpawnIncome(perSecond);
+            }
+        }
+
+        private void SpawnIncome(double perSecond)
+        {
+            Label label = new Label();
+            label.Text = "+" + perSecond.ToString("N4", CultureInfo.CurrentCulture) + " 元";
+            label.Width = 280;
+            label.Height = 20;
+            label.Left = 10;
+            label.Top = 92;
+            label.TextAlign = ContentAlignment.MiddleCenter;
+            label.Font = new Font("Microsoft YaHei", 9, FontStyle.Bold);
+            label.BackColor = Color.Transparent;
+            label.ForeColor = Color.FromArgb(180, 220, 160);
+            Controls.Add(label);
+            label.SendToBack();
+
+            FloatItem item = new FloatItem();
+            item.Label = label;
+            item.Start = DateTime.Now;
+            item.StartY = 92;
+            item.EndY = 118;
+            item.BaseColor = Color.FromArgb(180, 220, 160);
+            floatLabels.Add(item);
+        }
+
+        private void OnAnimationTick(object sender, EventArgs e)
+        {
+            for (int i = floatLabels.Count - 1; i >= 0; i--)
+            {
+                FloatItem item = floatLabels[i];
+                double elapsed = (DateTime.Now - item.Start).TotalMilliseconds;
+                double duration = 1200;
+                double progress = Math.Min(1, elapsed / duration);
+
+                item.Label.Top = (int)(item.StartY + (item.EndY - item.StartY) * progress);
+                int alpha = (int)(255 * (1 - progress));
+                item.Label.ForeColor = Color.FromArgb(alpha, item.BaseColor);
+
+                if (progress >= 1)
+                {
+                    Controls.Remove(item.Label);
+                    item.Label.Dispose();
+                    floatLabels.RemoveAt(i);
+                }
+            }
+        }
+
+        private double GetTodayWorkSeconds(DateTime now, DateTime start, DateTime end, double dailySeconds, DateTime lunchStart, DateTime lunchEnd)
+        {
+            if (state.WorkdayOnly && (now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday))
+            {
+                return 0;
+            }
+
+            if (now <= start)
+            {
+                return 0;
+            }
+
+            if (now >= end)
+            {
+                return dailySeconds;
+            }
+
+            double elapsed = (now - start).TotalSeconds;
+            double lunchUsed = OverlapSeconds(start, now, lunchStart, lunchEnd);
+            return Math.Min(dailySeconds, Math.Max(0, elapsed - lunchUsed));
+        }
+
+        private double OverlapSeconds(DateTime aStart, DateTime aEnd, DateTime bStart, DateTime bEnd)
+        {
+            DateTime overlapStart = aStart > bStart ? aStart : bStart;
+            DateTime overlapEnd = aEnd < bEnd ? aEnd : bEnd;
+            if (overlapEnd <= overlapStart)
+            {
+                return 0;
+            }
+            return (overlapEnd - overlapStart).TotalSeconds;
+        }
+
+        private void ApplyOffTime()
+        {
+            int hour;
+            int minute;
+            if (TryParseTime(timeBox.Text, out hour, out minute))
+            {
+                state.OffHour = hour;
+                state.OffMinute = minute;
+                SaveState();
+                UpdateDisplay();
+            }
+            else
+            {
+                timeBox.Text = FormatTime(state.OffHour, state.OffMinute);
+            }
+        }
+
+        private void ApplyStartTime()
+        {
+            int hour;
+            int minute;
+            if (TryParseTime(startBox.Text, out hour, out minute))
+            {
+                state.StartHour = hour;
+                state.StartMinute = minute;
+                SaveState();
+                UpdateDisplay();
+            }
+            else
+            {
+                startBox.Text = FormatTime(state.StartHour, state.StartMinute);
+            }
+        }
+
+        private void ApplySalary()
+        {
+            double value;
+            if (double.TryParse(salaryBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value >= 0)
+            {
+                state.MonthlySalary = value;
+                SaveState();
+                UpdateDisplay();
+            }
+            else
+            {
+                salaryBox.Text = state.MonthlySalary.ToString("0.##", CultureInfo.InvariantCulture);
+            }
+        }
+
+        private bool TryParseTime(string text, out int hour, out int minute)
+        {
+            hour = 0;
+            minute = 0;
+            string[] parts = text.Split(':');
+            if (parts.Length != 2)
+            {
+                return false;
+            }
+
+            return int.TryParse(parts[0], out hour) && int.TryParse(parts[1], out minute) && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+        }
+
+        private static string FormatTime(int hour, int minute)
+        {
+            return string.Format("{0:00}:{1:00}", hour, minute);
+        }
+
+        private void SaveState()
+        {
+            state.Left = Left;
+            state.Top = Top;
+            state.SettingsOpen = settingsPanel.Visible;
+            state.Save();
+        }
+    }
+}
