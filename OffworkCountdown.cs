@@ -29,6 +29,8 @@ namespace OffworkCountdown
         public bool WorkdayOnly;
         public bool SettingsOpen;
         public bool LightMode;
+        public string WaterDate;
+        public int WaterMl;
         public int? Left;
         public int? Top;
 
@@ -43,6 +45,8 @@ namespace OffworkCountdown
             WorkdayOnly = true;
             SettingsOpen = false;
             LightMode = false;
+            WaterDate = string.Empty;
+            WaterMl = 0;
             Left = null;
             Top = null;
         }
@@ -95,6 +99,8 @@ namespace OffworkCountdown
                 case "WorkdayOnly": if (bool.TryParse(val, out b)) s.WorkdayOnly = b; break;
                 case "SettingsOpen": if (bool.TryParse(val, out b)) s.SettingsOpen = b; break;
                 case "LightMode": if (bool.TryParse(val, out b)) s.LightMode = b; break;
+                case "WaterDate": s.WaterDate = val; break;
+                case "WaterMl": if (int.TryParse(val, out i)) s.WaterMl = i; break;
                 case "Left": if (int.TryParse(val, out i)) s.Left = i; break;
                 case "Top": if (int.TryParse(val, out i)) s.Top = i; break;
             }
@@ -115,6 +121,8 @@ namespace OffworkCountdown
                     "WorkdayOnly=" + WorkdayOnly.ToString(CultureInfo.InvariantCulture),
                     "SettingsOpen=" + SettingsOpen.ToString(CultureInfo.InvariantCulture),
                     "LightMode=" + LightMode.ToString(CultureInfo.InvariantCulture),
+                    "WaterDate=" + (WaterDate == null ? string.Empty : WaterDate),
+                    "WaterMl=" + WaterMl.ToString(CultureInfo.InvariantCulture),
                     "Left=" + (Left.HasValue ? Left.Value.ToString(CultureInfo.InvariantCulture) : string.Empty),
                     "Top=" + (Top.HasValue ? Top.Value.ToString(CultureInfo.InvariantCulture) : string.Empty)
                 };
@@ -146,6 +154,7 @@ namespace OffworkCountdown
         private Label statusLabel;
         private Label encourageLabel;
         private Label holidayLabel;
+        private Label waterLabel;
         private Label salaryLabel;
         private Label startLabel;
         private Label timeLabel;
@@ -164,9 +173,18 @@ namespace OffworkCountdown
         private Point dragOffset;
         private bool overtimeMode;
         private DateTime overtimeStart;
-        private const int SittingMinutes = 50;
+        private const int SittingMinutes = 40;
+        private const int SittingShowSeconds = 180;
+        private const int WaterMinutes = 20;
+        private const int WaterShowSeconds = 30;
+        private const int WaterDailyTarget = 1500;
         private int sittingCycle;
         private DateTime sittingUntil = DateTime.MinValue;
+        private int waterCycle;
+        private int waterAmount;
+        private DateTime waterUntil = DateTime.MinValue;
+        private Random waterRandom = new Random();
+        private bool remindersPrimed;
 
         public MainForm()
         {
@@ -248,15 +266,16 @@ namespace OffworkCountdown
 
             countdownLabel = MakeLabel("00:00:00", new Point(10, 36), new Size(280, 38), Color.FromArgb(255, 209, 102), new Font("Consolas", 16, FontStyle.Bold), ContentAlignment.MiddleCenter);
             targetLabel = MakeLabel("距离 --:-- 下班", new Point(10, 78), new Size(280, 20), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
-            earnedLabel = MakeLabel("今日已赚 -- 元", new Point(10, 130), new Size(280, 20), Color.FromArgb(244, 241, 234), new Font("Microsoft YaHei", 9, FontStyle.Bold), ContentAlignment.MiddleCenter);
+            earnedLabel = MakeLabel("今日已赚 -- 元", new Point(10, 128), new Size(280, 20), Color.FromArgb(244, 241, 234), new Font("Microsoft YaHei", 9, FontStyle.Bold), ContentAlignment.MiddleCenter);
             reminderLabel = MakeLabel("", new Point(10, 106), new Size(280, 20), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 9, FontStyle.Bold), ContentAlignment.MiddleCenter);
             reminderLabel.Visible = false;
-            statusLabel = MakeLabel("今天 --", new Point(10, 152), new Size(280, 20), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
-            encourageLabel = MakeLabel("", new Point(10, 174), new Size(280, 20), Color.FromArgb(180, 220, 160), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
-            holidayLabel = MakeLabel("距下一个法定节假日 -- 天", new Point(10, 196), new Size(280, 20), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
+            waterLabel = MakeLabel("今日饮水 0 / 1500 ml", new Point(10, 148), new Size(280, 20), Color.FromArgb(120, 190, 255), new Font("Microsoft YaHei", 9, FontStyle.Bold), ContentAlignment.MiddleCenter);
+            statusLabel = MakeLabel("今天 --", new Point(10, 172), new Size(280, 20), Color.FromArgb(169, 164, 154), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
+            encourageLabel = MakeLabel("", new Point(10, 194), new Size(280, 20), Color.FromArgb(180, 220, 160), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
+            holidayLabel = MakeLabel("距下一个法定节假日 -- 天", new Point(10, 216), new Size(280, 20), Color.FromArgb(255, 176, 66), new Font("Microsoft YaHei", 9), ContentAlignment.MiddleCenter);
 
             settingsPanel = new Panel();
-            settingsPanel.Location = new Point(16, 224);
+            settingsPanel.Location = new Point(16, 244);
             settingsPanel.Size = new Size(268, 124);
             settingsPanel.BackColor = Color.Transparent;
             settingsPanel.Visible = state.SettingsOpen;
@@ -300,12 +319,13 @@ namespace OffworkCountdown
             Controls.Add(targetLabel);
             Controls.Add(earnedLabel);
             Controls.Add(reminderLabel);
+            Controls.Add(waterLabel);
             Controls.Add(statusLabel);
             Controls.Add(encourageLabel);
             Controls.Add(holidayLabel);
             Controls.Add(settingsPanel);
 
-            ClientSize = state.SettingsOpen ? new Size(300, 364) : new Size(300, 224);
+            ClientSize = state.SettingsOpen ? new Size(300, 384) : new Size(300, 244);
 
             salaryBox.LostFocus += delegate { ApplySalary(); };
             salaryBox.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Return) ApplySalary(); };
@@ -322,6 +342,7 @@ namespace OffworkCountdown
             AddDrag(earnedLabel);
             AddDrag(reminderLabel);
             AddDrag(statusLabel);
+            AddDrag(waterLabel);
             AddDrag(encourageLabel);
             AddDrag(holidayLabel);
             AddDrag(settingsPanel);
@@ -390,7 +411,7 @@ namespace OffworkCountdown
         {
             state.SettingsOpen = !state.SettingsOpen;
             settingsPanel.Visible = state.SettingsOpen;
-            ClientSize = state.SettingsOpen ? new Size(300, 364) : new Size(300, 224);
+            ClientSize = state.SettingsOpen ? new Size(300, 384) : new Size(300, 244);
             SaveState();
         }
 
@@ -440,6 +461,7 @@ namespace OffworkCountdown
             reminderLabel.ForeColor = Color.FromArgb(255, 145, 30);
             countdownLabel.ForeColor = accent;
             statusLabel.ForeColor = muted;
+            waterLabel.ForeColor = state.LightMode ? Color.FromArgb(21, 101, 192) : Color.FromArgb(120, 190, 255);
             encourageLabel.ForeColor = state.LightMode ? Color.FromArgb(46, 125, 86) : Color.FromArgb(180, 220, 160);
             holidayLabel.ForeColor = state.LightMode ? Color.FromArgb(196, 112, 12) : Color.FromArgb(255, 176, 66);
             salaryLabel.ForeColor = muted;
@@ -694,14 +716,15 @@ namespace OffworkCountdown
 
             reminderLabel.Text = message ?? string.Empty;
             reminderLabel.Visible = message != null;
+
+            UpdateWater(now);
         }
 
-        private string GetSittingMessage(DateTime now)
+        private double GetWorkSecondsForNow(DateTime now)
         {
             if (state.WorkdayOnly && (now.DayOfWeek == DayOfWeek.Saturday || now.DayOfWeek == DayOfWeek.Sunday))
             {
-                sittingCycle = 0;
-                return null;
+                return -1;
             }
 
             DateTime start = new DateTime(now.Year, now.Month, now.Day, state.StartHour, state.StartMinute, 0);
@@ -713,21 +736,36 @@ namespace OffworkCountdown
 
             if (now < start || now >= end)
             {
-                sittingCycle = 0;
-                return null;
+                return -1;
             }
 
             DateTime lunchStart = new DateTime(now.Year, now.Month, now.Day, 12, 0, 0);
             DateTime lunchEnd = new DateTime(now.Year, now.Month, now.Day, 13, 30, 0);
             double lunchDaily = OverlapSeconds(start, end, lunchStart, lunchEnd);
             double dailySeconds = Math.Max(1, (end - start).TotalSeconds - lunchDaily);
-            double workSeconds = GetTodayWorkSeconds(now, start, end, dailySeconds, lunchStart, lunchEnd);
+            return GetTodayWorkSeconds(now, start, end, dailySeconds, lunchStart, lunchEnd);
+        }
+
+        private string GetSittingMessage(DateTime now)
+        {
+            double workSeconds = GetWorkSecondsForNow(now);
+            if (workSeconds < 0)
+            {
+                sittingCycle = 0;
+                return null;
+            }
 
             int cycle = (int)(workSeconds / (SittingMinutes * 60));
+            if (!remindersPrimed)
+            {
+                sittingCycle = cycle;
+                return null;
+            }
+
             if (cycle > sittingCycle)
             {
                 sittingCycle = cycle;
-                sittingUntil = now.AddSeconds(60);
+                sittingUntil = now.AddSeconds(SittingShowSeconds);
                 try
                 {
                     System.Media.SystemSounds.Asterisk.Play();
@@ -739,9 +777,76 @@ namespace OffworkCountdown
 
             if (now < sittingUntil)
             {
-                return string.Format("已连续坐 {0} 分钟，起来走两步", cycle * SittingMinutes);
+                return string.Format("坐满 {0} 分钟了，起来走两步", SittingMinutes);
             }
             return null;
+        }
+
+        private void UpdateWater(DateTime now)
+        {
+            string today = now.ToString("yyyy-MM-dd");
+            if (state.WaterDate != today)
+            {
+                state.WaterDate = today;
+                state.WaterMl = 0;
+                SaveState();
+            }
+
+            double workSeconds = GetWorkSecondsForNow(now);
+            if (workSeconds < 0)
+            {
+                waterCycle = 0;
+            }
+            else
+            {
+                int cycle = (int)(workSeconds / (WaterMinutes * 60));
+
+                if (!remindersPrimed)
+                {
+                    waterCycle = cycle;
+                }
+                else if (cycle > waterCycle && state.WaterMl < WaterDailyTarget)
+                {
+                    waterCycle = cycle;
+
+                    int remain = WaterDailyTarget - state.WaterMl;
+                    int amount = waterRandom.Next(50, 201);
+                    if (amount > remain)
+                    {
+                        amount = remain;
+                    }
+
+                    waterAmount = amount;
+                    state.WaterMl += amount;
+                    waterUntil = now.AddSeconds(WaterShowSeconds);
+                    SaveState();
+
+                    try
+                    {
+                        System.Media.SystemSounds.Beep.Play();
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+
+            remindersPrimed = true;
+
+            if (state.WaterMl >= WaterDailyTarget)
+            {
+                waterLabel.Text = string.Format("今日饮水 {0} / {1} ml · 达标", state.WaterMl, WaterDailyTarget);
+                return;
+            }
+
+            if (now < waterUntil)
+            {
+                waterLabel.Text = string.Format("该喝水了 · 这杯 {0} ml（今日 {1}/{2} ml）", waterAmount, state.WaterMl, WaterDailyTarget);
+            }
+            else
+            {
+                waterLabel.Text = string.Format("今日饮水 {0} / {1} ml", state.WaterMl, WaterDailyTarget);
+            }
         }
 
         private void UpdateIncome()
