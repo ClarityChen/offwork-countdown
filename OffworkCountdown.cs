@@ -1063,36 +1063,25 @@ namespace OffworkCountdown
 
         private static readonly ConvertItem[] ConvertItems = new ConvertItem[]
         {
-            new ConvertItem("奶茶", "杯", 15),
             new ConvertItem("醋椒豆腐", "份", 15),
-            new ConvertItem("馒头", "个", 1),
             new ConvertItem("豆包订阅", "个月", 68),
             new ConvertItem("卡尔老师的杯子", "个", 150),
-            new ConvertItem("罗森包子", "个", 2.9),
+            new ConvertItem("蜜桃四季春", "个", 8),
             new ConvertItem("卡尔老师的生活费", "个月", 50),
             new ConvertItem("古丽花儿", "顿", 80),
             new ConvertItem("原神小月卡", "张", 30),
-            new ConvertItem("地铁", "趟", 5),
-            new ConvertItem("羽毛球场地费", "小时", 30),
+            new ConvertItem("亚5", "桶", 70),
             new ConvertItem("猫罐头", "个", 8),
-            new ConvertItem("乒乓球", "个", 3),
-            new ConvertItem("乒乓球场地费", "小时", 25),
             new ConvertItem("2L 大可乐", "瓶", 7),
             new ConvertItem("2L 大雪碧", "瓶", 7),
             new ConvertItem("煎饼果子", "套", 8),
             new ConvertItem("老豆腐脑", "碗", 5),
             new ConvertItem("天津大麻花", "根", 10),
             new ConvertItem("螺蛳粉", "袋", 10),
-            new ConvertItem("泡面", "桶", 5),
-            new ConvertItem("卤蛋", "个", 2),
-            new ConvertItem("冰美式", "杯", 15),
-            new ConvertItem("共享单车", "次", 1.5),
             new ConvertItem("电费", "度", 0.5),
             new ConvertItem("猫砂", "袋", 40),
-            new ConvertItem("宠物洗澡", "次", 80),
-            new ConvertItem("电影票", "张", 45),
-            new ConvertItem("打印一页", "页", 0.5),
-            new ConvertItem("一次性雨伞", "把", 10)
+            new ConvertItem("狗粮", "斤", 25),
+            new ConvertItem("十三余飞机袖", "件", 250)
         };
 
         private void SpawnIncome(double perSecond)
